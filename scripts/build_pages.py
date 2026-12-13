@@ -51,7 +51,7 @@ def assign_slugs(items: list[dict]) -> None:
         item["slug"] = slug
 
 
-def related_for(tool: dict, published: list[dict], limit: int = 6) -> list[dict]:
+def related_for(tool: dict, published: list[dict], limit: int = 8) -> list[dict]:
     same = [
         other
         for other in published
@@ -60,24 +60,29 @@ def related_for(tool: dict, published: list[dict], limit: int = 6) -> list[dict]
     return same[:limit]
 
 
-def nav_html(active: str) -> str:
-    def link(href: str, label: str, key: str) -> str:
-        cls = "nav-link active" if active == key else "nav-link"
-        extra = ' target="_blank" rel="noopener noreferrer"' if key == "submit" else ""
-        return f'<a href="{href}" class="{cls}"{extra}>{label}</a>'
-
-    return f"""        <nav class="topnav">
-          {link("../index.html", "首页", "home")}
-          {link("../list.html", "全部工具", "list")}
-          {link(SUBMIT, "提交工具", "submit")}
-        </nav>"""
+def header_html() -> str:
+    return f"""    <header class="site-header">
+      <div class="container">
+        <a href="../index.html" class="brand"><span class="brand-mark" aria-hidden="true">No1</span>No.1工具导航</a>
+        <nav class="site-nav">
+          <a href="../index.html">首页</a>
+          <a href="../list.html" class="is-active">全部工具</a>
+          <a href="{SUBMIT}" class="nav-cta" target="_blank" rel="noopener noreferrer">提交工具</a>
+        </nav>
+      </div>
+    </header>"""
 
 
 FAVICON = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E"
-    "%3Crect width='100' height='100' rx='8' fill='%233D9AD6'/%3E"
-    "%3Ctext x='50' y='68' font-family='serif' font-size='52' font-weight='700' "
-    "fill='%23F4FAFE' text-anchor='middle'%3E%E5%A3%B9%3C/text%3E%3C/svg%3E"
+    "%3Crect width='100' height='100' rx='22' fill='%232563EB'/%3E"
+    "%3Ctext x='50' y='70' font-family='Arial,sans-serif' font-size='60' font-weight='800' "
+    "fill='%23FFFFFF' text-anchor='middle'%3E1%3C/text%3E%3C/svg%3E"
+)
+VISIT_ICON = (
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M6 3h7v7"/><path d="M13 3 4 12"/></svg>'
 )
 
 
@@ -99,7 +104,7 @@ def page_shell_head(title: str, description: str, canonical: str) -> str:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#3d9ad6" />
+    <meta name="theme-color" content="#f5f8fc" />
     <title>{esc_title}</title>
     <meta name="description" content="{esc_desc}" />
     <link rel="canonical" href="{html.escape(canonical, quote=True)}" />
@@ -113,9 +118,27 @@ def page_shell_head(title: str, description: str, canonical: str) -> str:
     <link rel="icon" type="image/svg+xml" href="{FAVICON}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../style.css" />
   </head>"""
+
+
+def related_card(tool: dict) -> str:
+    img = tool.get("img") or "images/placeholder.svg"
+    href = tool.get("href") or ""
+    visit = ""
+    if href:
+        visit = (
+            f'\n            <a class="tool-card-visit" href="{html.escape(href, quote=True)}" target="_blank" '
+            f'rel="noopener noreferrer" title="访问官网" aria-label="访问 {html.escape(tool["title"], quote=True)} 官网">{VISIT_ICON}</a>'
+        )
+    return f"""          <article class="tool-card">
+            <img class="tool-card-logo" src="../{html.escape(img, quote=True)}" alt="" loading="lazy" decoding="async" />
+            <div class="tool-card-body">
+              <h3 class="tool-card-title"><a href="{html.escape(quote(tool['slug']), quote=True)}.html">{html.escape(tool['title'])}</a></h3>
+              <p class="tool-card-desc">{html.escape(tool.get('subtitle') or '')}</p>
+            </div>{visit}
+          </article>"""
 
 
 def tool_page(tool: dict, related: list[dict]) -> str:
@@ -127,105 +150,80 @@ def tool_page(tool: dict, related: list[dict]) -> str:
     img = tool.get("img") or "images/placeholder.svg"
     desc = subtitle[:80] if subtitle else f"{title} - No.1工具导航"
     canonical = f"{SITE}/tools/{quote(slug)}.html"
-    cat_q = quote(category)
+    cat_href = html.escape(f"../list.html?category={quote(category)}", quote=True)
+    esc_cat = html.escape(category)
+
     related_html = ""
     if related:
-        cards = []
-        for other in related:
-            other_img = other.get("img") or "images/placeholder.svg"
-            cards.append(
-                f"""          <a class="related-card" href="{html.escape(quote(other['slug']), quote=True)}.html">
-            <img src="../{html.escape(other_img, quote=True)}" alt="" />
-            <div>
-              <strong>{html.escape(other['title'])}</strong>
-              <span>{html.escape(other.get('subtitle') or '')}</span>
-            </div>
-          </a>"""
-            )
-        related_html = f"""      <section class="section">
-        <div class="section-header">
+        related_html = f"""
+      <section class="section">
+        <div class="section-head">
           <h2 class="section-title">同类工具</h2>
-          <p class="section-desc">同一分类下的其他收录</p>
+          <a class="section-link" href="{cat_href}">更多{esc_cat} →</a>
         </div>
-        <div class="related-grid">
-{chr(10).join(cards)}
+        <div class="tool-grid">
+{chr(10).join(related_card(other) for other in related)}
         </div>
       </section>"""
-    else:
-        related_html = ""
 
     official = ""
+    host = host_of(href)
+    host_row = ""
     if href:
         official = (
             f'<a class="btn btn-primary" href="{html.escape(href, quote=True)}" '
-            f'target="_blank" rel="noopener noreferrer">打开官网</a>'
+            f'target="_blank" rel="noopener noreferrer">访问官网 {VISIT_ICON}</a>'
         )
-
-    host = host_of(href)
-    host_row = ""
     if host:
-        host_row = f"""            <div>
+        host_row = f"""
+            <div>
               <dt>官网</dt>
-              <dd>{html.escape(host)}</dd>
+              <dd><a href="{html.escape(href, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(host)}</a></dd>
             </div>"""
 
     return f"""{page_shell_head(f"{title} - No.1工具导航", desc, canonical)}
-  <body class="page-detail">
-    <div class="page-shell">
-      <header class="masthead">
-        <a href="../index.html" class="wordmark">
-          <span class="wordmark-mark" aria-hidden="true">壹</span>
-          <span class="wordmark-copy">
-            <h1>No.1工具导航</h1>
-            <p>中文 AI 工具目录</p>
-          </span>
-        </a>
-{nav_html("list")}
-      </header>
+  <body>
+{header_html()}
 
+    <main class="container">
       <nav class="breadcrumb" aria-label="面包屑">
         <a href="../index.html">首页</a>
         <span>/</span>
         <a href="../list.html">全部工具</a>
         <span>/</span>
-        <a href="../list.html?category={html.escape(cat_q, quote=True)}">{html.escape(category)}</a>
+        <a href="{cat_href}">{esc_cat}</a>
       </nav>
 
-      <article class="detail-panel">
-        <div class="detail-cover">
-          <img src="../{html.escape(img, quote=True)}" alt="{html.escape(title)}" />
-        </div>
-        <div class="detail-copy">
-          <a class="detail-cat" href="../list.html?category={html.escape(cat_q, quote=True)}">{html.escape(category)}</a>
-          <h1>{html.escape(title)}</h1>
-          <p>{html.escape(subtitle)}</p>
+      <article class="detail-head">
+        <img class="detail-logo" src="../{html.escape(img, quote=True)}" alt="{html.escape(title, quote=True)}" />
+        <div>
+          <h1 class="detail-title">{html.escape(title)}</h1>
+          <p class="detail-desc">{html.escape(subtitle)}</p>
           <dl class="detail-meta">
             <div>
               <dt>分类</dt>
-              <dd>{html.escape(category)}</dd>
-            </div>
-{host_row}
+              <dd><a href="{cat_href}">{esc_cat}</a></dd>
+            </div>{host_row}
           </dl>
-          <div class="hero-actions">
+          <div class="detail-actions">
             {official}
-            <a class="btn btn-secondary" href="../list.html?category={html.escape(cat_q, quote=True)}">更多{html.escape(category)}</a>
+            <a class="btn btn-secondary" href="{cat_href}">更多{esc_cat}</a>
           </div>
         </div>
       </article>
-
 {related_html}
+    </main>
 
-      <footer class="page-footer">
-        <div class="footer-content">
-          <div class="footer-links">
-            <a href="../index.html">首页</a>
-            <a href="../list.html">全部工具</a>
-            <a href="{SUBMIT}" target="_blank" rel="noopener noreferrer">提交工具</a>
-          </div>
-          <p class="footer-copy">© 2026 No.1工具导航</p>
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-links">
+          <a href="../index.html">首页</a>
+          <a href="../list.html">全部工具</a>
+          <a href="{SUBMIT}" target="_blank" rel="noopener noreferrer">提交工具</a>
         </div>
-      </footer>
-    </div>
+        <p>© 2026 No.1工具导航</p>
+      </div>
+    </footer>
   </body>
 </html>
 """

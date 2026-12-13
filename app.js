@@ -1,20 +1,4 @@
-// 首页专用脚本
-const categoryGrid = document.getElementById('categoryGrid');
-const featuredGrid = document.getElementById('featuredGrid');
-
-const categories = [
-  { name: '全部', icon: '00', desc: '已收录工具' },
-  { name: 'AI写作', icon: '01', desc: '文章、文案' },
-  { name: 'AI图像', icon: '02', desc: '绘画、修图' },
-  { name: 'AI视频', icon: '03', desc: '生成、剪辑' },
-  { name: 'AI办公', icon: '04', desc: 'PPT、文档' },
-  { name: 'AI聊天', icon: '05', desc: '对话、助手' },
-  { name: 'AI开发', icon: '06', desc: '编程、代码' },
-  { name: 'AI音频', icon: '07', desc: '音乐、配音' },
-  { name: 'AI内容', icon: '08', desc: '检测、编辑' },
-  { name: 'AI学习', icon: '09', desc: '课程、教程' },
-  { name: 'AI搜索', icon: '10', desc: '检索、问答' }
-];
+const CATEGORIES = ['AI写作', 'AI图像', 'AI视频', 'AI办公', 'AI聊天', 'AI开发', 'AI音频', 'AI内容', 'AI学习', 'AI搜索'];
 
 const FEATURED_TITLES = [
   'ChatGPT',
@@ -27,158 +11,80 @@ const FEATURED_TITLES = [
   'Perplexity'
 ];
 
-function publishedTools(data) {
-  return data.filter((item) => item.status !== 'unpublished' && item.slug);
-}
+const PER_CATEGORY = 8;
 
-function toolHref(tool) {
-  return `tools/${encodeURIComponent(tool.slug)}.html`;
-}
-
-function attachCover(container, tool, placeholder) {
-  const img = document.createElement('img');
-  img.loading = 'lazy';
-  img.decoding = 'async';
-  img.src = tool.img || placeholder;
-  img.alt = tool.title;
-  img.onerror = () => {
-    img.onerror = null;
-    img.src = placeholder;
-  };
-  container.appendChild(img);
-}
-
-function renderToolCard(tool, index) {
-  const card = document.createElement('article');
-  card.className = 'card';
-  card.dataset.cat = tool.category || '';
-
-  const main = document.createElement('a');
-  main.className = 'card-main';
-  main.href = toolHref(tool);
-
-  const cover = document.createElement('div');
-  cover.className = 'card-cover';
-  attachCover(cover, tool, 'images/placeholder.svg');
-  main.appendChild(cover);
-
-  const body = document.createElement('div');
-  body.className = 'card-body';
-
-  if (tool.category) {
-    const badge = document.createElement('span');
-    badge.className = 'card-category';
-    badge.textContent = tool.category;
-    body.appendChild(badge);
-  }
-
-  const titleText = document.createElement('h3');
-  titleText.className = 'card-title';
-  titleText.textContent = tool.title;
-  const subtitle = document.createElement('p');
-  subtitle.className = 'card-subtitle';
-  subtitle.textContent = tool.subtitle;
-  body.appendChild(titleText);
-  body.appendChild(subtitle);
-  main.appendChild(body);
-
-  const actions = document.createElement('div');
-  actions.className = 'card-actions';
-
-  const detail = document.createElement('a');
-  detail.className = 'card-link';
-  detail.href = toolHref(tool);
-  detail.textContent = '查看详情';
-
-  const official = document.createElement('a');
-  official.className = 'card-link-ghost';
-  official.href = tool.href;
-  official.target = '_blank';
-  official.rel = 'noopener noreferrer';
-  official.textContent = '官网';
-
-  actions.appendChild(detail);
-  actions.appendChild(official);
-
-  card.appendChild(main);
-  card.appendChild(actions);
-  return card;
+function categoryHref(name) {
+  return `list.html?category=${encodeURIComponent(name)}`;
 }
 
 function pickFeatured(tools) {
   const byTitle = new Map(tools.map((tool) => [tool.title, tool]));
-  const picked = [];
-  const used = new Set();
-  FEATURED_TITLES.forEach((title) => {
-    const tool = byTitle.get(title);
-    if (tool && !used.has(tool.slug)) {
-      picked.push(tool);
-      used.add(tool.slug);
-    }
-  });
-  const byCat = new Map();
-  tools.forEach((tool) => {
-    if (!byCat.has(tool.category)) byCat.set(tool.category, tool);
-  });
-  byCat.forEach((tool) => {
-    if (picked.length >= 8) return;
-    if (!used.has(tool.slug)) {
-      picked.push(tool);
-      used.add(tool.slug);
-    }
-  });
-  return picked.slice(0, 8);
+  return FEATURED_TITLES.map((title) => byTitle.get(title)).filter(Boolean);
 }
 
-function renderFeatured(tools) {
-  if (!featuredGrid) return;
-  featuredGrid.innerHTML = '';
-  pickFeatured(tools).forEach((tool, index) => {
-    featuredGrid.appendChild(renderToolCard(tool, index));
+function renderChips(container, counts) {
+  container.innerHTML = '';
+  CATEGORIES.forEach((name) => {
+    const chip = document.createElement('a');
+    chip.className = 'chip';
+    chip.href = categoryHref(name);
+    chip.textContent = name;
+    const count = document.createElement('span');
+    count.className = 'chip-count';
+    count.textContent = counts[name] || 0;
+    chip.appendChild(count);
+    container.appendChild(chip);
   });
 }
 
-function renderCategoryGrid(tools) {
-  if (!categoryGrid) return;
-  categoryGrid.innerHTML = '';
-  const counts = {};
-  tools.forEach((tool) => {
-    counts[tool.category] = (counts[tool.category] || 0) + 1;
-  });
-
-  categories.forEach((cat) => {
-    const link = document.createElement('a');
-    link.href =
-      cat.name === '全部'
-        ? 'list.html'
-        : `list.html?category=${encodeURIComponent(cat.name)}`;
-    link.className = 'category-card';
-    link.dataset.cat = cat.name;
-    const count = cat.name === '全部' ? tools.length : counts[cat.name] || 0;
-    link.innerHTML = `
-      <span class="category-index">${cat.icon}</span>
-      <div class="category-info">
-        <h3 class="category-name">${cat.name}</h3>
-        <p class="category-desc">${cat.desc}</p>
+function renderSection(title, count, href, tools, isCategory) {
+  const section = document.createElement('section');
+  section.className = 'section';
+  section.innerHTML = `
+    <div class="container">
+      <div class="section-head">
+        <h2 class="section-title"></h2>
+        <a class="section-link"></a>
       </div>
-      <span class="category-count">${count}</span>
-    `;
-    categoryGrid.appendChild(link);
-  });
+      <div class="tool-grid${isCategory ? ' tool-grid--preview' : ''}"></div>
+    </div>`;
+  section.querySelector('.section-title').textContent = title;
+  const link = section.querySelector('.section-link');
+  link.href = href;
+  link.textContent = count ? `全部 ${count} 个 →` : '查看全部 →';
+  const grid = section.querySelector('.tool-grid');
+  tools.forEach((tool) => grid.appendChild(renderToolCard(tool, !isCategory)));
+  return section;
 }
 
 function initialize() {
+  const sections = document.getElementById('homeSections');
+  const chips = document.getElementById('heroChips');
+
   fetch('data.json')
     .then((response) => response.json())
     .then((data) => {
       const tools = publishedTools(data);
-      const countEl = document.getElementById('statToolCount');
-      if (countEl) countEl.textContent = String(tools.length);
-      renderFeatured(tools);
-      renderCategoryGrid(tools);
+      const counts = {};
+      tools.forEach((tool) => {
+        counts[tool.category] = (counts[tool.category] || 0) + 1;
+      });
+
+      document.getElementById('statToolCount').textContent = String(tools.length);
+      renderChips(chips, counts);
+
+      sections.innerHTML = '';
+      sections.appendChild(renderSection('热门推荐', 0, 'list.html', pickFeatured(tools), false));
+      CATEGORIES.forEach((name) => {
+        const inCat = tools.filter((tool) => tool.category === name);
+        if (!inCat.length) return;
+        sections.appendChild(
+          renderSection(name, inCat.length, categoryHref(name), inCat.slice(0, PER_CATEGORY), true)
+        );
+      });
     })
     .catch(() => {
-      renderCategoryGrid([]);
+      sections.innerHTML = '<div class="container"><div class="empty-state">加载数据失败，请刷新页面。</div></div>';
     });
 }
 

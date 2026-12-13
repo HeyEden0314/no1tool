@@ -39,10 +39,6 @@ function getQueryFromURL() {
   return params.get('q') || '';
 }
 
-function toolHref(tool) {
-  return `tools/${encodeURIComponent(tool.slug)}.html`;
-}
-
 // 更新URL参数
 function updateURL(category) {
   const url = new URL(window.location);
@@ -55,14 +51,23 @@ function updateURL(category) {
 }
 
 function renderCategories() {
+  const counts = { 全部: tools.length };
+  tools.forEach((tool) => {
+    counts[tool.category] = (counts[tool.category] || 0) + 1;
+  });
   categoryBar.innerHTML = '';
-  categories.forEach((name, index) => {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'category-chip' + (name === activeCategory ? ' active' : '');
-    chip.textContent = name;
-    chip.setAttribute('aria-pressed', name === activeCategory ? 'true' : 'false');
-    chip.addEventListener('click', () => {
+  categories.forEach((name) => {
+    const isActive = name === activeCategory;
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'cat-nav-item' + (isActive ? ' is-active' : '');
+    item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    item.textContent = name;
+    const count = document.createElement('span');
+    count.className = 'chip-count';
+    count.textContent = counts[name] || 0;
+    item.appendChild(count);
+    item.addEventListener('click', () => {
       activeCategory = name;
       currentPage = 1;
       updateURL(name);
@@ -70,8 +75,12 @@ function renderCategories() {
       filterAndRender();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-    categoryBar.appendChild(chip);
+    categoryBar.appendChild(item);
   });
+  const active = categoryBar.querySelector('.is-active');
+  if (active && categoryBar.scrollWidth > categoryBar.clientWidth) {
+    categoryBar.scrollLeft = active.offsetLeft - (categoryBar.clientWidth - active.offsetWidth) / 2;
+  }
 }
 
 function normalizeText(value) {
@@ -98,11 +107,11 @@ function renderPagination() {
   totalPages = Math.ceil(filteredTools.length / ITEMS_PER_PAGE);
 
   if (totalPages <= 1) {
-    pageInfo.textContent = `共 ${filteredTools.length} 个工具`;
+    pageInfo.textContent = '';
     return;
   }
 
-  pageInfo.textContent = `第 ${currentPage} 页 / 共 ${totalPages} 页 · 共 ${filteredTools.length} 个工具`;
+  pageInfo.textContent = `第 ${currentPage} / ${totalPages} 页`;
 
   // 上一页
   if (currentPage > 1) {
@@ -206,77 +215,15 @@ function renderCards() {
     return;
   }
 
-  pageTools.forEach((tool) => {
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.dataset.cat = tool.category || '';
-
-    const main = document.createElement('a');
-    main.className = 'card-main';
-    main.href = toolHref(tool);
-
-    const cover = document.createElement('div');
-    cover.className = 'card-cover';
-    const img = document.createElement('img');
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.src = tool.img || 'images/placeholder.svg';
-    img.alt = tool.title;
-    img.onerror = () => {
-      img.onerror = null;
-      img.src = 'images/placeholder.svg';
-    };
-    cover.appendChild(img);
-    main.appendChild(cover);
-
-    const body = document.createElement('div');
-    body.className = 'card-body';
-
-    if (tool.category) {
-      const badge = document.createElement('span');
-      badge.className = 'card-category';
-      badge.textContent = tool.category;
-      body.appendChild(badge);
-    }
-
-    const titleText = document.createElement('h3');
-    titleText.className = 'card-title';
-    titleText.textContent = tool.title;
-    const subtitle = document.createElement('p');
-    subtitle.className = 'card-subtitle';
-    subtitle.textContent = tool.subtitle;
-    body.appendChild(titleText);
-    body.appendChild(subtitle);
-    main.appendChild(body);
-
-    const actions = document.createElement('div');
-    actions.className = 'card-actions';
-
-    const detail = document.createElement('a');
-    detail.className = 'card-link';
-    detail.href = toolHref(tool);
-    detail.textContent = '查看详情';
-
-    const official = document.createElement('a');
-    official.className = 'card-link-ghost';
-    official.href = tool.href;
-    official.target = '_blank';
-    official.rel = 'noopener noreferrer';
-    official.textContent = '官网';
-
-    actions.appendChild(detail);
-    actions.appendChild(official);
-
-    card.appendChild(main);
-    card.appendChild(actions);
-    cardGrid.appendChild(card);
-  });
+  const showTag = activeCategory === '全部';
+  pageTools.forEach((tool) => cardGrid.appendChild(renderToolCard(tool, showTag)));
 }
 
 function renderPage() {
   renderCards();
   renderPagination();
-  statsRow.innerHTML = `<strong>显示 ${filteredTools.length} 个工具</strong>`;
+  const scope = activeCategory === '全部' ? '全部工具' : activeCategory;
+  statsRow.textContent = `${scope} · ${filteredTools.length} 个`;
 }
 
 function filterAndRender() {
@@ -291,16 +238,7 @@ function initialize() {
   fetch('data.json')
     .then((response) => response.json())
     .then((data) => {
-      tools = data
-        .filter((item) => item.status !== 'unpublished' && item.slug)
-        .map((item) => ({
-          title: item.title,
-          subtitle: item.subtitle,
-          href: item.href,
-          img: item.img || 'images/placeholder.svg',
-          category: item.category || '',
-          slug: item.slug,
-        }));
+      tools = publishedTools(data);
       const initialQuery = getQueryFromURL();
       if (initialQuery) {
         searchInput.value = initialQuery;

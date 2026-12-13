@@ -2,7 +2,7 @@
 
 中文 AI 工具导航。线上地址：[https://www.no1tool.com/](https://www.no1tool.com/)（与 [https://no1tool.vercel.app/](https://no1tool.vercel.app/) 同一份静态部署）。
 
-本仓库是纯静态站点：`index.html` / `list.html` / `tools/*.html` + `app.js` / `list.js` + `style.css` + `data.json` + `images/`。没有框架。改完 `data.json` 后运行：
+本仓库是纯静态站点：`index.html` / `list.html` / `tools/*.html` + `cards.js`（共用卡片）/ `app.js` / `list.js` + `style.css`（设计 token 在 `:root`） + `data.json` + `images/`。没有框架。改完 `data.json` 后运行：
 
 ```bash
 python3 scripts/build_pages.py
